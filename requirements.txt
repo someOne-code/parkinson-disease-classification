@@ -1,6 +1,8 @@
-numpy
+flask
 pandas
-matplotlib
-seaborn
+numpy
 scikit-learn
+praat-parselmouth
+joblib
 imbalanced-learn
+requests

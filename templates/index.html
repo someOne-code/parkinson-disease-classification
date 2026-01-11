@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkinson's Disease Detection</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            width: 100%;
+            max-width: 500px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        p {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+            color: white;
+            font-weight: bold;
+        }
+        #recordBtn {
+            background-color: #007bff;
+        }
+        #recordBtn.recording {
+            background-color: #dc3545;
+            animation: pulse 1.5s infinite;
+        }
+        #uploadBtn {
+            background-color: #28a745;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        #result {
+            margin-top: 30px;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        .healthy {
+            color: #155724;
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+        }
+        .risk {
+            color: #721c24;
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+        }
+        .loading {
+            display: none;
+            margin-top: 20px;
+            color: #666;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Parkinson's Detection</h1>
+    <p>Upload a voice recording or record live to analyze voice features.</p>
+
+    <div class="buttons">
+        <button id="recordBtn">Start Recording</button>
+        <button id="uploadBtn">Upload File</button>
+        <input type="file" id="fileInput" accept="audio/*">
+    </div>
+
+    <div class="loading" id="loading">Processing...</div>
+    <div id="result"></div>
+</div>
+
+<script>
+    const recordBtn = document.getElementById('recordBtn');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.getElementById('fileInput');
+    const resultDiv = document.getElementById('result');
+    const loadingDiv = document.getElementById('loading');
+
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    // Handle File Upload
+    uploadBtn.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+            uploadFile(e.target.files[0]);
+        }
+    });
+
+    // Handle Recording
+    recordBtn.addEventListener('click', async () => {
+        if (!isRecording) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = event => {
+                    audioChunks.push(event.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' }); // or webm
+                    const file = new File([audioBlob], "recording.wav", { type: 'audio/wav' });
+                    uploadFile(file);
+
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                recordBtn.textContent = "Stop Recording";
+                recordBtn.classList.add('recording');
+            } catch (err) {
+                console.error("Error accessing microphone", err);
+                alert("Could not access microphone. Please allow permissions.");
+            }
+        } else {
+            mediaRecorder.stop();
+            isRecording = false;
+            recordBtn.textContent = "Start Recording";
+            recordBtn.classList.remove('recording');
+        }
+    });
+
+    async function uploadFile(file) {
+        showLoading(true);
+        hideResult();
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/predict', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                displayResult(data.result);
+            } else {
+                alert("Error: " + data.error);
+                showLoading(false);
+            }
+        } catch (error) {
+            console.error("Error:", error);
+            alert("An unexpected error occurred.");
+            showLoading(false);
+        }
+    }
+
+    function showLoading(show) {
+        loadingDiv.style.display = show ? 'block' : 'none';
+        recordBtn.disabled = show;
+        uploadBtn.disabled = show;
+    }
+
+    function displayResult(result) {
+        showLoading(false);
+        resultDiv.style.display = 'block';
+        resultDiv.textContent = result;
+
+        if (result === 'Healthy') {
+            resultDiv.className = 'healthy';
+        } else {
+            resultDiv.className = 'risk';
+        }
+    }
+
+    function hideResult() {
+        resultDiv.style.display = 'none';
+        resultDiv.className = '';
+    }
+</script>
+
+</body>
+</html>
