@@ -23,7 +23,7 @@ def extract_features(audio_path):
     # PointProcess: To PointProcess (periodic, cc)...
     point_process = call(sound, "To PointProcess (periodic, cc)", 75, 500)
 
-    jitter_percent = call(point_process, "Get jitter (local)", 0, 0, 0.0001, 0.02, 1.3) * 100 # %
+    jitter_percent = call(point_process, "Get jitter (local)", 0, 0, 0.0001, 0.02, 1.3) # Dataset uses fraction (e.g. 0.007 for 0.7%)
     jitter_abs = call(point_process, "Get jitter (local, absolute)", 0, 0, 0.0001, 0.02, 1.3)
     jitter_rap = call(point_process, "Get jitter (rap)", 0, 0, 0.0001, 0.02, 1.3)
     jitter_ppq = call(point_process, "Get jitter (ppq5)", 0, 0, 0.0001, 0.02, 1.3)

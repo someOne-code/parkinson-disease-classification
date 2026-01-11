@@ -9,19 +9,16 @@ import joblib
 import os
 import zipfile
 import sys
+import requests
+import io
 
 def load_data():
     zip_file_path = "parkinsons.zip"
     data_file_name = "parkinsons.data"
 
-    # Define correct column names (22 features)
-    feature_names = [
-        'MDVP:Fo(Hz)', 'MDVP:Fhi(Hz)', 'MDVP:Flo(Hz)', 'MDVP:Jitter(%)',
-        'MDVP:Jitter(Abs)', 'MDVP:RAP', 'MDVP:PPQ', 'Jitter:DDP',
-        'MDVP:Shimmer', 'MDVP:Shimmer(dB)', 'Shimmer:APQ3', 'Shimmer:APQ5',
-        'MDVP:APQ', 'Shimmer:DDA', 'NHR', 'HNR', 'RPDE', 'DFA',
-        'spread1', 'spread2', 'D2', 'PPE'
-    ]
+    # Define correct column names (24 columns total in CSV: name, 22 features, status)
+    # The raw CSV has headers, but we want to ensure we map them correctly.
+    # Raw headers: name, MDVP:Fo(Hz), MDVP:Fhi(Hz), MDVP:Flo(Hz), MDVP:Jitter(%), MDVP:Jitter(Abs), MDVP:RAP, MDVP:PPQ, Jitter:DDP, MDVP:Shimmer, MDVP:Shimmer(dB), Shimmer:APQ3, Shimmer:APQ5, MDVP:APQ, Shimmer:DDA, NHR, HNR, status, RPDE, DFA, spread1, spread2, D2, PPE
 
     # Try local file first
     if os.path.exists(zip_file_path):
@@ -29,64 +26,38 @@ def load_data():
         with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
             zip_ref.extract(data_file_name)
         data = pd.read_csv(data_file_name)
-        # Drop name and status to get X, keep status as y
-        X = data.drop(['name', 'status'], axis=1)
-        y = data['status']
-        return X, y
-
-    if os.path.exists(data_file_name):
+    elif os.path.exists(data_file_name):
         print(f"Loading from {data_file_name}...")
         data = pd.read_csv(data_file_name)
-        X = data.drop(['name', 'status'], axis=1)
-        y = data['status']
-        return X, y
+    else:
+        # Download from UCI directly to avoid ucimlrepo duplicate column issues
+        print("Local data not found. Downloading from UCI Machine Learning Repository (Raw CSV)...")
+        url = "https://archive.ics.uci.edu/ml/machine-learning-databases/parkinsons/parkinsons.data"
+        try:
+            response = requests.get(url)
+            response.raise_for_status()
+            data = pd.read_csv(io.StringIO(response.text))
+            print("Data downloaded successfully.")
+        except Exception as e:
+            print(f"Failed to download data: {e}")
+            return None, None
 
-    # Try downloading from UCI
-    print("Local data not found. Downloading from UCI Machine Learning Repository...")
-    try:
-        from ucimlrepo import fetch_ucirepo
-        parkinsons = fetch_ucirepo(id=174)
-        X = parkinsons.data.features
-        y = parkinsons.data.targets
+    # Print first row to verify values
+    print("First row data sample:")
+    print(data.iloc[0])
 
-        # y might be a DataFrame, convert to Series if needed
-        if isinstance(y, pd.DataFrame):
-            y = y.iloc[:, 0]
+    # Drop name and status to get X, keep status as y
+    X = data.drop(['name', 'status'], axis=1)
+    y = data['status']
 
-        # Check if 'name' is in X and drop it if so
-        if 'name' in X.columns:
-            X = X.drop(['name'], axis=1)
-
-        # Check if we have duplicates in column names or if they need fixing
-        # ucimlrepo might strip units from names
-        print("Raw columns from UCI:", X.columns.tolist())
-
-        if len(X.columns) == 22:
-            print("Renaming columns to standard names...")
-            X.columns = feature_names
-
-        print("Data downloaded successfully.")
-        return X, y
-    except Exception as e:
-        print(f"Failed to download data: {e}")
-        return None, None
+    return X, y
 
 def train():
     X, y = load_data()
 
     if X is None or y is None:
-        # Fallback to synthetic data for demonstration purposes if real data fails
-        print("Generating synthetic data for pipeline verification...")
-        np.random.seed(42)
-        columns = [
-            'MDVP:Fo(Hz)', 'MDVP:Fhi(Hz)', 'MDVP:Flo(Hz)', 'MDVP:Jitter(%)',
-            'MDVP:Jitter(Abs)', 'MDVP:RAP', 'MDVP:PPQ', 'Jitter:DDP',
-            'MDVP:Shimmer', 'MDVP:Shimmer(dB)', 'Shimmer:APQ3', 'Shimmer:APQ5',
-            'MDVP:APQ', 'Shimmer:DDA', 'NHR', 'HNR', 'RPDE', 'DFA',
-            'spread1', 'spread2', 'D2', 'PPE'
-        ]
-        X = pd.DataFrame(np.random.rand(100, 22), columns=columns)
-        y = pd.Series(np.random.randint(0, 2, 100))
+        print("Error: Could not load data.")
+        return
 
     # Fill missing values (if any)
     X = X.fillna(X.mean())
