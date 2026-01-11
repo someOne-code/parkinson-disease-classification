@@ -6,7 +6,7 @@ import os
 import feature_extractor
 import tempfile
 import uuid
-from pydub import AudioSegment
+import subprocess
 
 app = Flask(__name__)
 
@@ -48,19 +48,31 @@ def predict():
         if file:
             # Save upload to temp file
             filename = str(uuid.uuid4())
+            # Save as binary, ffmpeg will auto-detect format
             temp_path = os.path.join(tempfile.gettempdir(), filename + "_original")
             file.save(temp_path)
 
-            # Convert to standard WAV using pydub
+            # Convert to standard WAV using ffmpeg directly
+            # This avoids python dependency issues (like audioop in pydub/python 3.13)
             wav_path = os.path.join(tempfile.gettempdir(), filename + ".wav")
+
+            command = [
+                'ffmpeg',
+                '-y',               # Overwrite output file
+                '-i', temp_path,    # Input file
+                '-ac', '1',         # Mono channel
+                '-ar', '44100',     # 44.1kHz sample rate
+                wav_path            # Output file
+            ]
+
             try:
-                # pydub auto-detects format from file content usually
-                # We normalize to 44.1kHz mono WAV
-                audio = AudioSegment.from_file(temp_path)
-                audio = audio.set_frame_rate(44100).set_channels(1)
-                audio.export(wav_path, format="wav")
-            except Exception as e:
-                return jsonify({'error': f'Audio conversion failed. Please provide a valid audio file. Details: {str(e)}'}), 400
+                # Capture stderr to debug if fails
+                result = subprocess.run(command, capture_output=True, text=True, check=True)
+            except subprocess.CalledProcessError as e:
+                print(f"FFmpeg error: {e.stderr}")
+                return jsonify({'error': f'Audio conversion failed. Please ensure ffmpeg is installed. Details: {e.stderr}'}), 500
+            except FileNotFoundError:
+                 return jsonify({'error': 'FFmpeg not found. Please install FFmpeg and add it to your PATH.'}), 500
 
             # Extract features from the converted WAV
             try:

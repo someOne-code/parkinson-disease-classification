@@ -8,4 +8,3 @@ flask
 joblib
 ucimlrepo
 praat-parselmouth
-pydub
