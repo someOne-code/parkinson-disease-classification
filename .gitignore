@@ -20,3 +20,6 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+parkinson_model.pkl
+scaler.pkl
+selected_features.pkl
