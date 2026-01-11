@@ -1,64 +1,49 @@
-\# Parkinson Disease Classification
+# Parkinson's Disease Detection Web App
 
+This project is a Flask-based web application that detects Parkinson's disease from voice recordings. It uses a Random Forest classifier trained on biomedical voice measurements.
 
+## 📌 Features
+- **Live Recording:** Record your voice directly in the browser.
+- **File Upload:** Upload existing `.wav` or `.mp3` files.
+- **Real-time Analysis:** Extracts acoustic features (Jitter, Shimmer, Pitch, Harmonicity) using `parselmouth`.
+- **Robustness:** Handles audio conversion and feature matching automatically.
 
-This project focuses on detecting Parkinson's disease using machine learning
+## 🛠️ Prerequisites
+- Python 3.8+
+- **FFmpeg** (Required for audio conversion)
+  - **Ubuntu/Debian:** `sudo apt-get install ffmpeg`
+  - **macOS:** `brew install ffmpeg`
+  - **Windows:** Download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH.
 
-techniques applied to biomedical voice measurements.
+## 🚀 Installation & Usage
 
+1. **Install Python Dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
+2. **Train the Model**
+   Before running the app, you must train the model and generate the artifacts (`parkinson_model.pkl`, etc.).
+   ```bash
+   python train_model.py
+   ```
+   *This will automatically download the dataset if not present.*
 
-\## 📌 Dataset
+3. **Run the Web Application**
+   ```bash
+   python app.py
+   ```
 
-\- Parkinson's Disease dataset
+4. **Access the App**
+   Open your browser and go to:
+   [http://localhost:5000](http://localhost:5000)
 
-\- Voice-based biomedical features
+## 🧪 Testing
+- **Healthy Test:** Try recording a steady vowel "aaaaa" with a stable pitch.
+- **Parkinson's Risk:** The model looks for high variation (jitter/shimmer). Noisy recordings may trigger a "Detected" result.
 
-\- Target variable:
-
-&nbsp; - 0 → Healthy
-
-&nbsp; - 1 → Parkinson
-
-
-
-\## ⚙️ Methods Used
-
-\- Random Forest (Feature Selection)
-
-\- PCA (Dimensionality Reduction)
-
-\- SMOTE (Handling Class Imbalance)
-
-\- Support Vector Machine (SVM)
-
-\- GridSearchCV (Hyperparameter Optimization)
-
-
-
-\## 📊 Evaluation Metrics
-
-\- Accuracy
-
-\- Precision
-
-\- Recall
-
-\- F1-Score
-
-\- Confusion Matrix
-
-\- ROC Curve \& AUC
-
-
-
-\## ▶️ How to Run
-
-```bash
-
-pip install -r requirements.txt
-
-python main.py
-
-
-
+## 📂 Project Structure
+- `app.py`: The Flask backend.
+- `feature_extractor.py`: logic to extract audio features.
+- `train_model.py`: Script to train and save the model.
+- `templates/index.html`: The frontend UI.
