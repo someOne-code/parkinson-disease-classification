@@ -11,3 +11,18 @@ Model loaded successfully.
  * Debugger PIN: 132-491-319
 127.0.0.1 - - [11/Jan/2026 20:10:13] "GET / HTTP/1.1" 200 -
 127.0.0.1 - - [11/Jan/2026 20:13:22] "GET / HTTP/1.1" 200 -
+ * Detected change in '/app/feature_extractor.py', reloading
+Model loaded successfully.
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 132-491-319
+ * Detected change in '/app/train_model.py', reloading
+Model loaded successfully.
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 132-491-319
+ * Detected change in '/app/train_model.py', reloading
+Model loaded successfully.
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 132-491-319

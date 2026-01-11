@@ -5,8 +5,7 @@ import requests
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import accuracy_score
-from imblearn.over_sampling import SMOTE
+from sklearn.metrics import accuracy_score, classification_report
 import joblib
 
 DATA_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/parkinsons/parkinsons.data"
@@ -33,12 +32,9 @@ def train():
 
     # Load data
     df = pd.read_csv(DATA_FILE)
-    print("Columns in dataset:", df.columns.tolist())
 
     # Columns to drop as per instructions
     cols_to_drop = ['name', 'RPDE', 'DFA', 'spread1', 'spread2', 'D2', 'PPE']
-
-    # Ensure columns exist before dropping
     existing_cols_to_drop = [col for col in cols_to_drop if col in df.columns]
     df = df.drop(columns=existing_cols_to_drop)
 
@@ -50,25 +46,30 @@ def train():
     print("Selected features:", selected_features)
 
     # Split data
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
-
-    # SMOTE
-    smote = SMOTE(random_state=42)
-    X_train_resampled, y_train_resampled = smote.fit_resample(X_train, y_train)
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
     # Scale features
     scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train_resampled)
+    X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
 
     # Train Random Forest
-    model = RandomForestClassifier(random_state=42)
-    model.fit(X_train_scaled, y_train_resampled)
+    # Tuned hyperparameters for robustness on healthy samples
+    model = RandomForestClassifier(
+        n_estimators=50,
+        max_depth=3,
+        min_samples_split=2,
+        min_samples_leaf=1,
+        class_weight='balanced',
+        random_state=42
+    )
+    model.fit(X_train_scaled, y_train)
 
     # Evaluate
     y_pred = model.predict(X_test_scaled)
     accuracy = accuracy_score(y_test, y_pred)
     print(f"Model Accuracy: {accuracy:.4f}")
+    print(classification_report(y_test, y_pred))
 
     # Save artifacts
     joblib.dump(model, MODEL_FILE)
