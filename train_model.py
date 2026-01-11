@@ -91,11 +91,18 @@ def train():
     # Fill missing values (if any)
     X = X.fillna(X.mean())
 
+    # DROP FEATURES WE CANNOT EXTRACT FROM AUDIO
+    # We remove nonlinear features that are hard to calculate with standard Praat
+    features_to_drop = ['RPDE', 'DFA', 'spread1', 'spread2', 'D2', 'PPE']
+    print(f"Dropping features unavailable in extraction: {features_to_drop}")
+    X = X.drop([c for c in features_to_drop if c in X.columns], axis=1)
+
     print("Starting Feature Selection with Random Forest...")
     rf = RandomForestClassifier(n_estimators=300, random_state=42)
     rf.fit(X, y)
 
     feature_importances = pd.Series(rf.feature_importances_, index=X.columns)
+    # Lower threshold slightly or just take top N, or keep > 0.01
     selected_features = feature_importances[feature_importances > 0.01].index.tolist()
 
     print(f"Selected {len(selected_features)} features: {selected_features}")
