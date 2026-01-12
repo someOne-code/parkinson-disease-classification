@@ -4,3 +4,7 @@ matplotlib
 seaborn
 scikit-learn
 imbalanced-learn
+flask
+joblib
+ucimlrepo
+praat-parselmouth

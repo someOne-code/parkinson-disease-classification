@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parkinson's Disease Prediction</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; text-align: center; }
+        .container { margin-top: 50px; }
+        #mic-btn {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 100px;
+            height: 100px;
+            font-size: 40px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        #mic-btn:hover { background-color: #d32f2f; transform: scale(1.1); }
+        #mic-btn.recording { animation: pulse 1.5s infinite; background-color: #ff0000; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(255, 0, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+        }
+        #status { margin-top: 20px; font-size: 18px; color: #555; }
+        #result { margin-top: 30px; padding: 20px; border-radius: 8px; display: none; }
+        .risk { background-color: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+        .safe { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        h1 { margin-bottom: 30px; }
+    </style>
+</head>
+<body>
+    <h1>Parkinson's Disease Voice Analysis</h1>
+
+    <div class="container">
+        <p>Press the button and say "Aaaaaa" for 5 seconds.</p>
+        <button id="mic-btn">🎤</button>
+        <div id="status">Ready</div>
+    </div>
+
+    <div id="result"></div>
+
+    <script>
+        const micBtn = document.getElementById('mic-btn');
+        const statusDiv = document.getElementById('status');
+        const resultDiv = document.getElementById('result');
+
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+
+        micBtn.addEventListener('click', async () => {
+            if (!isRecording) {
+                // Start Recording
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream);
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    micBtn.classList.add('recording');
+                    statusDiv.textContent = "Recording... Say 'Aaaaaa'";
+                    audioChunks = [];
+
+                    mediaRecorder.addEventListener("dataavailable", event => {
+                        audioChunks.push(event.data);
+                    });
+
+                    mediaRecorder.addEventListener("stop", async () => {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                        await sendAudio(audioBlob);
+                    });
+
+                    // Automatically stop after 5 seconds
+                    setTimeout(() => {
+                        if (isRecording) {
+                            stopRecording();
+                        }
+                    }, 5000);
+
+                } catch (err) {
+                    console.error("Error accessing microphone:", err);
+                    statusDiv.textContent = "Error: Could not access microphone. Please allow permissions.";
+                }
+            } else {
+                // Stop Recording Manually
+                stopRecording();
+            }
+        });
+
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                micBtn.classList.remove('recording');
+                statusDiv.textContent = "Processing...";
+
+                // Stop all tracks
+                mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        async function sendAudio(blob) {
+            const formData = new FormData();
+            formData.append('file', blob, 'recording.wav');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                resultDiv.style.display = 'block';
+                if (response.ok) {
+                    resultDiv.innerHTML = `<h2>Result</h2><p style="font-size: 1.2em; font-weight: bold;">${result.risk_message}</p>`;
+                    resultDiv.className = result.prediction === 1 ? 'risk' : 'safe';
+                } else {
+                    resultDiv.innerHTML = `<p style="color:red">Error: ${result.error}</p>`;
+                    resultDiv.className = '';
+                }
+                statusDiv.textContent = "Ready";
+            } catch (error) {
+                console.error("Error:", error);
+                resultDiv.innerHTML = `<p style="color:red">Error sending data: ${error.message}</p>`;
+                statusDiv.textContent = "Error";
+            }
+        }
+    </script>
+</body>
+</html>
